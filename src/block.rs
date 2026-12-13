@@ -1,5 +1,7 @@
+mod drops;
 use crate::registry::Registry;
 use anyhow::{Context, Result};
+pub use drops::Drops;
 use flate2::read::GzDecoder;
 use serde::Deserialize;
 use std::{collections::HashMap, time::Duration};

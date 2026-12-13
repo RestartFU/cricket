@@ -1,11 +1,11 @@
 use super::*;
 use crate::{
     block::{BreakContext, Tool},
-    entity::Living,
-    item::Stack,
+    entity::{EffectKind, Living, Terrain},
     world::{Face, Simulation},
 };
 use constants::*;
+use rand::Rng;
 
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     a.into_iter()
@@ -49,27 +49,30 @@ impl Player {
                 let Some(state) = level.registry.state(old) else {
                     return Ok(());
                 };
-                let tool = Tool::named(self.data.inventory.held().name());
+                if old == level.registry.air() {
+                    return Ok(());
+                }
+                let held = self.data.inventory.held();
+                let tool = Tool::named(held.name());
+                let shears = held.name() == "minecraft:shears";
+                let [x, y, z] = self.data.position;
+                let ctx = BreakContext {
+                    efficiency: held.enchantment(15).min(255) as u8,
+                    haste: self.data.living.level(EffectKind::Haste),
+                    conduit_power: self.data.living.level(EffectKind::ConduitPower),
+                    fatigue: self.data.living.level(EffectKind::MiningFatigue),
+                    underwater: self.data.living.submerged,
+                    aqua_affinity: self.data.inventory.armour.slots()[0].enchantment(8) > 0,
+                    airborne: !level.solid(crate::world::block_pos([x, y - 0.01, z])),
+                    flying: self.flying,
+                };
                 let traits = level.blocks.get(old);
                 let allowed = self.data.game_mode == 1
                     || self.mining.take().is_some_and(|(p, t, id)| {
                         p == pos
                             && id == old
                             && traits.is_some_and(|b| {
-                                let time = b.break_duration(
-                                    &state.name,
-                                    tool,
-                                    BreakContext {
-                                        efficiency: self
-                                            .data
-                                            .inventory
-                                            .held()
-                                            .enchantment(15)
-                                            .min(255)
-                                            as u8,
-                                        ..Default::default()
-                                    },
-                                );
+                                let time = b.break_duration(&state.name, tool, ctx);
                                 time.as_millis() <= (tick - t + 1) as u128 * 50
                             })
                     });
@@ -83,17 +86,43 @@ impl Player {
                     });
                 }
                 if self.data.game_mode == 0
-                    && !state.name.ends_with("shulker_box")
-                    && traits.is_some_and(|b| b.harvestable(tool))
-                    && let Ok(stack) = Stack::new(&level.registry, &state.name, 1)
+                    && let Some(info) = traits
                 {
-                    self.mined_drops.push((pos, stack));
+                    let mut rng = rand::rng();
+                    if !state.name.ends_with("shulker_box") {
+                        let drops = info.drops(&level.registry, held, &mut rng)?;
+                        self.mined_drops
+                            .extend(drops.stacks.into_iter().map(|s| (pos, s)));
+                        if drops.experience > 0 {
+                            self.mined_xp.push((pos, drops.experience));
+                        }
+                    }
+                    self.data.living.hunger.exhaust(0.005);
+                    if info.hardness > 0. && (held.tool().is_some() || shears) {
+                        let cost = if held.name().ends_with("_sword") {
+                            2
+                        } else {
+                            1
+                        };
+                        let wear = (0..cost)
+                            .filter(|_| rng.random_range(0..=held.enchantment(17)) == 0)
+                            .count();
+                        if wear > 0 {
+                            let mut damaged = held.clone();
+                            damaged.apply_damage(wear as i32);
+                            let inv = &mut self.data.inventory;
+                            inv.main.set_item(usize::from(inv.held_slot), damaged)?;
+                            self.sync_inventory()?;
+                        }
+                    }
                 }
                 for stack in super::windows::container_drops(level, pos)? {
                     self.mined_drops.push((pos, stack));
                 }
-                level.set_block(pos, air)?;
-                sim.changed(level, pos);
+                if !sim.break_tripwire(level, pos, shears) {
+                    level.set_block(pos, air)?;
+                    sim.changed(level, pos);
+                }
                 self.mining = None;
             }
             _ => {}

@@ -14,6 +14,16 @@ impl Server {
                     kind: ActorKind::Item(item),
                 });
             }
+            for (cell, amount) in std::mem::take(&mut p.mined_xp) {
+                for orb in
+                    ExperienceOrb::split(cell.map(|v| f64::from(v) + 0.5), amount, &mut rand::rng())
+                {
+                    drops.push(Actor {
+                        dimension,
+                        kind: ActorKind::Orb(orb),
+                    });
+                }
+            }
             for (cell, stack) in std::mem::take(&mut p.mined_drops) {
                 drops.push(Actor {
                     dimension,
