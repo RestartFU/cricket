@@ -148,32 +148,41 @@ impl PlayerInventory {
         let responses = packet
             .requests
             .iter()
-            .map(|req| {
-                let mut tx = Transaction {
-                    player: self,
-                    experience: *experience,
-                    window: window.as_deref_mut(),
-                    id: req.request_id,
-                    changes: BTreeMap::new(),
-                    results: Vec::new(),
-                    drop: None,
-                    beacon_effects: None,
-                    reroll_seed: false,
-                };
-                match tx.apply(req, catalog, creative) {
-                    Ok(()) => {
-                        *experience = tx.experience;
-                        tx.commit()
-                    }
-                    Err(_) => ItemStackResponseData {
-                        request_id: req.request_id,
-                        status: ITEM_STACK_RESPONSE_STATUS_ERROR as u8,
-                        ..Default::default()
-                    },
-                }
-            })
+            .map(|req| self.request_one(req, catalog, creative, window.as_deref_mut(), experience))
             .collect();
         ItemStackResponse { responses }
+    }
+
+    pub(crate) fn request_one(
+        &mut self,
+        req: &ItemStackRequestData,
+        catalog: &Catalog,
+        creative: bool,
+        window: Option<&mut Inventory>,
+        experience: &mut Experience,
+    ) -> ItemStackResponseData {
+        let mut tx = Transaction {
+            player: self,
+            experience: *experience,
+            window,
+            id: req.request_id,
+            changes: BTreeMap::new(),
+            results: Vec::new(),
+            drop: None,
+            beacon_effects: None,
+            reroll_seed: false,
+        };
+        match tx.apply(req, catalog, creative) {
+            Ok(()) => {
+                *experience = tx.experience;
+                tx.commit()
+            }
+            Err(_) => ItemStackResponseData {
+                request_id: req.request_id,
+                status: ITEM_STACK_RESPONSE_STATUS_ERROR as u8,
+                ..Default::default()
+            },
+        }
     }
 }
 
@@ -191,11 +200,16 @@ pub(super) struct Transaction<'a> {
 
 impl Transaction<'_> {
     fn inventory(&self, slot: Slot) -> Result<&Inventory> {
-        if i32::from(slot.key().0) == CONTAINER_LEVEL_ENTITY {
+        if matches!(
+            i32::from(slot.key().0),
+            CONTAINER_LEVEL_ENTITY | CONTAINER_VIRTUAL_CONTAINER
+        ) {
             let window = self.window.as_deref().context("no open container")?;
             let id = i32::from(slot.container);
             ensure!(
-                id == CONTAINER_LEVEL_ENTITY || window.window_aliases.contains(&id),
+                window.window_aliases.contains(&id)
+                    || (id == CONTAINER_LEVEL_ENTITY
+                        && !window.window_aliases.contains(&CONTAINER_VIRTUAL_CONTAINER)),
                 "invalid window type"
             );
             Ok(window)
@@ -425,7 +439,7 @@ impl Transaction<'_> {
                 CONTAINER_COMBINED_HOT_BAR_AND_INVENTORY => &mut self.player.main,
                 CONTAINER_ARMOR => &mut self.player.armour,
                 CONTAINER_OFFHAND => &mut self.player.offhand,
-                CONTAINER_LEVEL_ENTITY => self
+                CONTAINER_LEVEL_ENTITY | CONTAINER_VIRTUAL_CONTAINER => self
                     .window
                     .as_deref_mut()
                     .expect("validated open container"),

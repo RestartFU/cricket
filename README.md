@@ -2,7 +2,7 @@
 
 Cricket is a Rust port of [ZenoMCPE/dragonfly](https://github.com/ZenoMCPE/dragonfly) for Minecraft Bedrock. It includes an embeddable server library and a standalone executable. It uses [Rustytunnel](https://github.com/RestartFU/rustytunnel) and [rs-nethernet](https://github.com/RestartFU/rs-nethernet) for NetherNet. The server runs entirely in Rust.
 
-**Status** — In development. The compatibility target is the complete Dragonfly fork at `5328c91632976fd6b58ef6abbdef6b94318669c9`, with RakNet excluded. Full parity is unverified. Keep backups and test with copies of existing worlds.
+**Status** — In development. The compatibility target is the complete Dragonfly fork at `395245964a81b1b587be19d2695e9de0d2affb0c`, with RakNet excluded. Full parity is unverified. Keep backups and test with copies of existing worlds.
 
 ## Run
 
@@ -46,6 +46,26 @@ async fn main() -> anyhow::Result<()> {
 ```
 
 Use `Server::handle` before starting the event loop to submit work from other tasks. A `PlayerHandle` follows a session across dimensions and expires on disconnect. Use `ServerHandle::call_actor` for non-player actors. Each callback receives the actor’s current world when it runs and fails if the actor has been removed. Callbacks run on the simulation thread, so move slow I/O outside them.
+
+## Virtual windows
+
+Use `Player::open_virtual_window` with an inventory of 1 to 54 slots. The window is editable by default. Adding `on_click` makes it read-only and reports the selected slot after rejecting the move.
+
+```rust
+use cricket::{Player, item::{Inventory, Stack}, ui::VirtualWindow};
+
+fn show_menu(player: &mut Player, icon: Stack) -> anyhow::Result<()> {
+    let mut items = Inventory::new(9);
+    items.set_item(4, icon)?;
+    let menu = VirtualWindow::new("Menu", items)?.on_click(|player, _, slot| {
+        player.message(&format!("Selected slot {slot}"));
+        player.close_virtual_window()
+    });
+    player.open_virtual_window(menu)
+}
+```
+
+Use `Player::set_virtual_item` for live slot updates and `on_changed` to receive the sorted slots changed by an accepted request. The `on_close` callback receives the player, the final inventory and a flag indicating whether the client closed it. Replacing a window with one of the same size keeps the original title and skips the close callback. A different size waits for the client to acknowledge closure.
 
 ## Compatibility
 

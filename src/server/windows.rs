@@ -3,11 +3,19 @@ use crate::item::{Inventory, InventoryAction, InventoryHandler, Stack, Workstati
 use constants::*;
 use rustytunnel::nbt::Compound;
 mod tick;
+mod virtual_window;
 pub(super) use tick::tick_containers;
+use virtual_window::Screen;
+pub use virtual_window::VirtualWindow;
 
 #[derive(Default)]
 pub(super) struct Windows {
     counter: u8,
+    session: u64,
+    revision: u64,
+    closing: bool,
+    waiting: Option<Screen>,
+    virtual_window: Option<VirtualWindow>,
     personal: bool,
     block: Option<Window>,
 }
@@ -348,7 +356,7 @@ fn bookshelves(level: &mut Level, [x, y, z]: BlockPos) -> Result<u8> {
 
 impl Player {
     pub fn open_inventory(&mut self) -> Result<()> {
-        if self.windows.personal {
+        if self.windows.personal || self.defer_screen(Screen::Inventory)? {
             return Ok(());
         }
         if let Some(window) = &self.windows.block {
@@ -437,6 +445,9 @@ impl Player {
                     return Ok(true);
                 }
             }
+        }
+        if self.defer_screen(Screen::Block(level.dimension.id(), pos))? {
+            return Ok(true);
         }
         if let Some(current) = &self.windows.block {
             self.finish_window(current.id, true)?;
@@ -589,6 +600,9 @@ impl Player {
         level: &mut Level,
     ) -> Result<()> {
         self.refresh_window(level)?;
+        if self.virtual_window().is_some() && !self.windows.closing {
+            return self.virtual_request(packet, catalog, level);
+        }
         let storage = self.windows.block.as_mut().and_then(|w| w.storage.as_mut());
         let inv = &mut self.data.inventory;
         let old = self.data.living.experience;

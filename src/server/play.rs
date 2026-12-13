@@ -214,6 +214,7 @@ impl Server {
                 inv.set_item(slot, book)?;
                 p.sync_inventory()?;
             }
+            AnyPacket::VirtualContainerClose(c) => p.virtual_closed(&c, level)?,
             AnyPacket::ContainerClose(c) => p.close_window(c.window_id)?,
             AnyPacket::Interact(i) if i.action_type == INTERACT_ACTION_OPEN_INVENTORY as u8 => {
                 p.open_inventory()?

@@ -58,6 +58,7 @@ impl Player {
             pos.iter().all(|x| x.is_finite() && x.abs() <= 30_000_000.),
             "invalid destination"
         );
+        self.reset_screens()?;
         self.close_window(u8::MAX)?;
         self.view = Default::default();
         self.loaded.clear();

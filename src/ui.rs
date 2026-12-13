@@ -1,3 +1,4 @@
+pub use crate::server::VirtualWindow;
 use crate::{Player, protocol::*};
 use anyhow::{Result, ensure};
 pub mod debug;

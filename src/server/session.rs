@@ -22,7 +22,7 @@ pub struct Player {
     pub(super) windows: super::windows::Windows,
     pub(super) travel: super::travel::Travel,
     pub(super) forms: HashMap<u32, crate::ui::Form>,
-    next_form: u32,
+    pub(super) next_form: u32,
     shield_id: i32,
     pub(super) view: super::view::Viewer,
     pub sneaking: bool,
@@ -56,14 +56,6 @@ impl Player {
         self.outgoing
             .try_send(packets)
             .map_err(|_| anyhow::anyhow!("player disconnected or outbound queue full"))
-    }
-    pub fn show_form(&mut self, form: crate::ui::Form) -> Result<u32> {
-        ensure!(self.forms.len() < 64, "too many pending forms");
-        self.next_form = self.next_form.wrapping_add(1);
-        let id = self.next_form;
-        self.send(&form.request(id)?)?;
-        self.forms.insert(id, form);
-        Ok(id)
     }
     pub fn message(&self, message: &str) {
         for line in message.lines().filter(|s| !s.is_empty()) {
@@ -278,6 +270,7 @@ impl Server {
     pub(super) fn leave(&mut self, id: Uuid) -> Result<()> {
         if let Some(mut p) = self.players.remove(&id) {
             self.actors.forget_viewer(id);
+            let _ = p.reset_screens();
             p.data.inventory.close_crafting();
             self.handler.quit(&p);
             if let Some(db) = &self.resources.player_db {

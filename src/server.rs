@@ -47,6 +47,7 @@ mod travel;
 mod view;
 mod windows;
 pub use session::Player;
+pub use windows::VirtualWindow;
 
 pub trait Handler: Send + 'static {
     fn admit(&mut self, _identity: &IdentityData) -> Result<()> {
@@ -328,6 +329,7 @@ impl Server {
         }
         self.queue.close();
         for p in self.players.values_mut() {
+            let _ = p.reset_screens();
             p.data.inventory.close_crafting();
             p.disconnect("Server closed");
         }
