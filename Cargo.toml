@@ -1,0 +1,29 @@
+[package]
+name = "cricket"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Minecraft Bedrock server library over NetherNet"
+repository = "https://github.com/RestartFU/cricket"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+flate2 = "1"
+p384 = { version = "0.13", features = ["pem"] }
+png = "0.18"
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rusty-leveldb = "4.0.1"
+rustytunnel = { git = "https://github.com/RestartFU/rustytunnel", rev = "7947e4dd5f29150773a0f44dcd4ed7197581f2d6" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "0.9"
+uuid = { version = "1", features = ["serde", "v4"] }
+zip = { version = "4", default-features = false, features = ["deflate"] }
+
+[[example]]
+name = "compare"
+path = "parity/compare.rs"
