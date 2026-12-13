@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     entity::{Bounds, ProjectileKind},
-    world::Face,
+    world::{Face, chunk_pos},
 };
 use constants::*;
 
@@ -116,6 +116,21 @@ impl Server {
         if level.set_block(pos, id)? {
             super::windows::place_container(level, pos, held)?;
             sim.changed(level, pos);
+            let sound = LevelSoundEvent {
+                sound_type: SOUND_EVENT_PLACE.into(),
+                position: pos.map(|v| v as f32),
+                extra_data: id as i32,
+                entity_type: ":".into(),
+                ..Default::default()
+            };
+            let chunk = chunk_pos(pos);
+            for viewer in self
+                .players
+                .values()
+                .filter(|p| p.data.dimension == dim && p.loaded.contains(&chunk))
+            {
+                let _ = viewer.send(&sound);
+            }
             if player.data.game_mode == 0 {
                 let player = self.players.get_mut(&player_id).context("missing player")?;
                 player.data.inventory.take_held(1)?;
