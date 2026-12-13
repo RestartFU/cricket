@@ -1,5 +1,5 @@
 use super::*;
-use crate::entity::EffectKind;
+use crate::{entity::EffectKind, item::Stack};
 use rustytunnel::protocol::{
     data::entity_metadata::constants::*, packet::player_auth_input::constants::*,
 };
@@ -9,8 +9,23 @@ pub(super) struct Viewer {
     visible: HashSet<u64>,
     metadata: EntityMetadata,
     armour: MobArmourEquipment,
-    main: ItemInstance,
-    off: ItemInstance,
+    main: Hand,
+    off: Hand,
+}
+
+#[derive(Default)]
+struct Hand {
+    stack: Stack,
+    changed: bool,
+}
+
+impl Hand {
+    fn update(&self, stack: &Stack) -> Self {
+        Self {
+            changed: self.stack.is_empty() != stack.is_empty() || !self.stack.comparable(stack),
+            stack: stack.clone(),
+        }
+    }
 }
 
 impl Player {
@@ -121,8 +136,8 @@ impl Server {
                 let state = Viewer {
                     metadata: p.metadata(),
                     armour: p.armour(),
-                    main: p.data.inventory.held().instance(),
-                    off: p.data.inventory.offhand.slots()[0].instance(),
+                    main: p.view.main.update(p.data.inventory.held()),
+                    off: p.view.off.update(&p.data.inventory.offhand.slots()[0]),
                     visible: HashSet::new(),
                 };
                 (id, state)
@@ -164,18 +179,18 @@ impl Server {
                 if new || other.view.armour != state.armour {
                     let _ = source.send(&state.armour);
                 }
-                for (window, item, prev) in [
-                    (0, &state.main, &other.view.main),
-                    (119, &state.off, &other.view.off),
+                for (window, hand) in [
+                    (constants::WINDOW_ID_INVENTORY, &state.main),
+                    (constants::WINDOW_ID_OFF_HAND, &state.off),
                 ] {
-                    if new && window == 0 {
+                    if new && window == constants::WINDOW_ID_INVENTORY {
                         continue;
                     }
-                    if new || prev != item {
+                    if new || hand.changed {
                         let _ = source.send(&MobEquipment {
                             entity_runtime_id: other.runtime_id,
-                            window_id: window,
-                            new_item: item.clone(),
+                            window_id: window as u8,
+                            new_item: hand.stack.instance(),
                             ..Default::default()
                         });
                     }

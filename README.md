@@ -2,7 +2,7 @@
 
 Cricket is a Rust port of [ZenoMCPE/dragonfly](https://github.com/ZenoMCPE/dragonfly) for Minecraft Bedrock. It includes an embeddable server library and a standalone executable. It uses [Rustytunnel](https://github.com/RestartFU/rustytunnel) and [rs-nethernet](https://github.com/RestartFU/rs-nethernet) for NetherNet. The server runs entirely in Rust.
 
-**Status** — In development. The compatibility target is the complete Dragonfly fork at `0b6bd902049ea4c452a21838a22b38d922f17c60`, with RakNet excluded. Full parity is unverified. Keep backups and test with copies of existing worlds.
+**Status** — In development. The compatibility target is the complete Dragonfly fork at `496beefc711224fa3295dc2825bdd31dd8246b7a`, with RakNet excluded. Full parity is unverified. Keep backups and test with copies of existing worlds.
 
 ## Run
 
