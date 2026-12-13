@@ -15,7 +15,7 @@ png = "0.18"
 rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rusty-leveldb = "4.0.1"
-rustytunnel = { git = "https://github.com/RestartFU/rustytunnel", rev = "7947e4dd5f29150773a0f44dcd4ed7197581f2d6" }
+rustytunnel = { git = "https://github.com/RestartFU/rustytunnel", rev = "597bd5532f772f5cb6456f6c664dcc70d790cfd4" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

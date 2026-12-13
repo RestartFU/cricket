@@ -2536,7 +2536,7 @@ dependencies = [
 [[package]]
 name = "rustytunnel"
 version = "0.1.0"
-source = "git+https://github.com/RestartFU/rustytunnel?rev=7947e4dd5f29150773a0f44dcd4ed7197581f2d6#7947e4dd5f29150773a0f44dcd4ed7197581f2d6"
+source = "git+https://github.com/RestartFU/rustytunnel?rev=597bd5532f772f5cb6456f6c664dcc70d790cfd4#597bd5532f772f5cb6456f6c664dcc70d790cfd4"
 dependencies = [
  "aes",
  "anyhow",

@@ -83,6 +83,7 @@ pub(super) async fn listen(config: &Config, mut packs: Vec<Pack>) -> Result<(Lis
     } else {
         ListenConfig::offline()
     };
+    options.nethernet.accept_timeout = Some(options.timeout);
     options.motd = config.server.name.clone();
     options.require_packs = config.resources.required;
     if config.resources.folder.is_dir() {
@@ -123,6 +124,8 @@ pub(super) async fn listen(config: &Config, mut packs: Vec<Pack>) -> Result<(Lis
         if net.include_loopback {
             settings.set_include_loopback_candidate(true);
             settings.set_ip_filter(Box::new(|ip| ip.is_loopback() && ip.is_ipv4()));
+        } else if min != 0 && min == max && !address.ip().is_unspecified() {
+            settings.set_ip_filter(Box::new(move |ip| ip == address.ip()));
         }
         if min != 0 && min == max {
             let mut addr = address;
