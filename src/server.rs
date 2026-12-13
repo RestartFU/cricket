@@ -305,6 +305,8 @@ impl Server {
                 }
             }
         });
+        let batch_size = self.queue.max_capacity();
+        let mut ready = Vec::new();
         let mut timer = interval(Duration::from_millis(50));
         timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
         tokio::pin!(shutdown);
@@ -312,7 +314,14 @@ impl Server {
             tokio::select! {
                 _ = &mut shutdown => break,
                 _ = timer.tick() => self.advance()?,
-                Some(job) = self.queue.recv() => job(&mut self),
+                _ = self.queue.recv_many(&mut ready, batch_size) => {
+                    for job in ready.drain(..) {
+                        job(&mut self);
+                        if self.stopping {
+                            break;
+                        }
+                    }
+                }
                 Some(result) = tasks.join_next() => { result?; }
                 Some(event) = rx.recv() => self.process_event(event, &tx, &mut tasks)?,
             }

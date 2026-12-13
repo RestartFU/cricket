@@ -140,6 +140,38 @@ async fn two_player_server() -> Result<()> {
             })
             .await?;
         assert_eq!(dim, (1, false));
+        let bob_id = bob.identity.identity;
+        for destination in [
+            cricket::world::Dimension::Overworld,
+            cricket::world::Dimension::Nether,
+            cricket::world::Dimension::Overworld,
+        ] {
+            handle
+                .call(move |s| -> Result<()> {
+                    for id in [id, bob_id] {
+                        s.player_mut(id)
+                            .unwrap()
+                            .change_dimension(destination, [0.5, 60., 0.5])?;
+                    }
+                    Ok(())
+                })
+                .await??;
+            let mut changed = false;
+            loop {
+                match alice.read_packet().await? {
+                    AnyPacket::ChangeDimension(c) => {
+                        assert_eq!(c.dimension, destination.id());
+                        changed = true;
+                    }
+                    AnyPacket::AddPlayer(p) if p.username == "Bob" => {
+                        assert!(changed);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            assert_eq!(player.call(|w, _| w.dimension).await?, destination);
+        }
         let _ = tokio::join!(alice.close(), bob.close());
         let _ = stop.send(());
         task.await?
@@ -251,4 +283,32 @@ async fn inventory_and_diagnostic_packets_over_nethernet() -> Result<()> {
         task.await?
     })
     .await?
+}
+
+#[tokio::test]
+async fn queued_actor_calls_follow_transfers_and_stop_on_removal() -> Result<()> {
+    let mut server = Server::bind(Config::offline_local()).await?;
+    let id = server.drop_item(
+        0,
+        [0.5, 64., 0.5],
+        cricket::item::Stack::new(server.registry(), "stone", 1)?,
+    );
+    let handle = server.handle();
+    let task = tokio::spawn(server.serve_until(std::future::pending()));
+    let (before, after, removed, late) = tokio::join!(
+        biased;
+        handle.call_actor(id, |world, actor| {
+            actor.dimension = 1;
+            world.dimension.id()
+        }),
+        handle.call_actor(id, |world, _| world.dimension.id()),
+        handle.call(move |s| s.actors.remove(id).is_some()),
+        handle.call_actor(id, |_, _| ()),
+    );
+    assert_eq!(before?, 0);
+    assert_eq!(after?, 1);
+    assert!(removed?);
+    assert_eq!(late.unwrap_err().to_string(), "actor removed");
+    handle.call(Server::stop).await?;
+    task.await?
 }

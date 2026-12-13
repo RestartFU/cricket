@@ -2,7 +2,7 @@
 
 Cricket is a Rust port of [ZenoMCPE/dragonfly](https://github.com/ZenoMCPE/dragonfly) for Minecraft Bedrock. It includes an embeddable server library and a standalone executable. It uses [Rustytunnel](https://github.com/RestartFU/rustytunnel) and [rs-nethernet](https://github.com/RestartFU/rs-nethernet) for NetherNet. The server runs entirely in Rust.
 
-**Status** — In development. The compatibility target is the complete Dragonfly fork at `496beefc711224fa3295dc2825bdd31dd8246b7a`, with RakNet excluded. Full parity is unverified. Keep backups and test with copies of existing worlds.
+**Status** — In development. The compatibility target is the complete Dragonfly fork at `5328c91632976fd6b58ef6abbdef6b94318669c9`, with RakNet excluded. Full parity is unverified. Keep backups and test with copies of existing worlds.
 
 ## Run
 
@@ -45,7 +45,7 @@ async fn main() -> anyhow::Result<()> {
 }
 ```
 
-Use `Server::handle` before starting the event loop to submit work from other tasks. A `PlayerHandle` follows a session across dimensions and expires on disconnect. Callbacks run on the simulation thread, so move slow I/O outside them.
+Use `Server::handle` before starting the event loop to submit work from other tasks. A `PlayerHandle` follows a session across dimensions and expires on disconnect. Use `ServerHandle::call_actor` for non-player actors. Each callback receives the actor’s current world when it runs and fails if the actor has been removed. Callbacks run on the simulation thread, so move slow I/O outside them.
 
 ## Compatibility
 

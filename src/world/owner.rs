@@ -103,11 +103,22 @@ impl<T: Send + 'static> WorldOwner<T> {
         let (queue, mut jobs) = mpsc::unbounded_channel::<Job<T>>();
         let (closing, mut shutdown) = watch::channel(false);
         tokio::spawn(async move {
+            let mut ready = Vec::new();
             loop {
                 tokio::select! {
                     biased;
                     _=shutdown.changed()=>break,
-                    job=jobs.recv()=>match job {Some(callback)=>callback(&mut state),None=>break}
+                    count = jobs.recv_many(&mut ready, 256) => {
+                        if count == 0 {
+                            break;
+                        }
+                        for callback in ready.drain(..) {
+                            if shutdown.has_changed().unwrap_or(true) {
+                                return;
+                            }
+                            callback(&mut state);
+                        }
+                    }
                 }
             }
         });
@@ -200,6 +211,19 @@ mod tests {
         owner.close().await;
         assert_eq!(pending.wait().await, Err(TaskError::Closed));
         assert_eq!(owner.call(|_| 0).await, Err(TaskError::Closed));
+    }
+
+    #[tokio::test]
+    async fn backlog_preserves_order_and_skips_cancelled_work() {
+        let owner = WorldOwner::new(Vec::new());
+        let tasks: Vec<_> = (0..1024)
+            .map(|i| owner.schedule(move |values| values.push(i)))
+            .collect();
+        assert!(tasks[255].cancel());
+        assert!(tasks[256].cancel());
+        let expected: Vec<_> = (0..1024).filter(|&i| i != 255 && i != 256).collect();
+        assert_eq!(owner.call(std::mem::take).await, Ok(expected));
+        owner.close().await;
     }
 
     #[tokio::test]

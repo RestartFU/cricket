@@ -86,6 +86,22 @@ impl ServerHandle {
             .map_err(|_| anyhow::anyhow!("server task panicked"))
     }
 
+    pub async fn call_actor<R: Send + 'static>(
+        &self,
+        id: u64,
+        action: impl FnOnce(&mut Level, &mut Actor) -> R + Send + 'static,
+    ) -> Result<R> {
+        self.call(move |s| {
+            let actor = s.actors.get_mut(id).context("actor removed")?;
+            let world = s
+                .worlds
+                .get_mut(&actor.dimension)
+                .context("unknown dimension")?;
+            Ok(action(world, actor))
+        })
+        .await?
+    }
+
     pub async fn player(&self, id: Uuid) -> Result<Option<PlayerHandle>> {
         let runtime = self
             .call(move |s| s.player(id).map(|p| p.runtime_id))
