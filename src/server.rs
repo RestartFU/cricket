@@ -38,6 +38,7 @@ mod handle;
 pub use handle::{PlayerHandle, ServerHandle};
 mod network;
 mod packets;
+mod pick;
 mod play;
 mod session;
 mod stream;
@@ -88,6 +89,9 @@ pub trait Handler: Send + 'static {
     fn consume(&mut self, _player: &Player, _item: &crate::item::Stack) -> bool {
         true
     }
+    fn block_pick(&mut self, _player: &Player, _pos: BlockPos, _block: u32) -> bool {
+        true
+    }
     fn block_change(
         &mut self,
         _player: &Player,
@@ -97,6 +101,7 @@ pub trait Handler: Send + 'static {
     ) -> bool {
         true
     }
+    fn diagnostics(&mut self, _player: &mut Player, _data: &ServerBoundDiagnostics) {}
     fn packet(&mut self, _player: &mut Player, _packet: &mut AnyPacket) -> bool {
         true
     }

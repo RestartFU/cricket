@@ -146,3 +146,109 @@ async fn two_player_server() -> Result<()> {
     })
     .await?
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn inventory_and_diagnostic_packets_over_nethernet() -> Result<()> {
+    use cricket::{item::Stack, rustytunnel::nbt::Value, world::block_pos};
+    use packet::book_edit::constants::*;
+
+    struct Monitor(Option<oneshot::Sender<f32>>);
+    impl cricket::Handler for Monitor {
+        fn diagnostics(&mut self, player: &mut cricket::Player, data: &ServerBoundDiagnostics) {
+            assert_eq!(player.identity.display_name, "Alex");
+            self.0
+                .take()
+                .unwrap()
+                .send(data.average_frames_per_second)
+                .unwrap();
+        }
+    }
+    timeout(Duration::from_secs(45), async {
+        let mut cfg = Config::offline_local();
+        cfg.players.maximum_chunk_radius = 1;
+        let mut server = Server::bind(cfg).await?;
+        let (send, receive) = oneshot::channel();
+        server.set_handler(Monitor(Some(send)));
+        let handle = server.handle();
+        let addr = server.local_addr()?;
+        let task = tokio::spawn(server.serve_until(std::future::pending()));
+        let client = client(addr, "Alex").await?;
+        while !matches!(client.read_packet().await?, AnyPacket::LevelChunk(_)) {}
+        let player = handle.player(client.identity.identity).await?.unwrap();
+        client
+            .write_packet(&ServerBoundDiagnostics {
+                average_frames_per_second: 59.5,
+                ..Default::default()
+            })
+            .await?;
+        assert_eq!(receive.await?, 59.5);
+        let position = player
+            .call(|level, p| -> Result<_> {
+                p.set_game_mode(1)?;
+                p.data
+                    .inventory
+                    .main
+                    .set_item(0, Stack::new(&level.registry, "writable_book", 1)?)?;
+                p.sync_inventory()?;
+                let [x, y, z] = block_pos(p.data.position);
+                let pos = [x + 2, y, z];
+                level.set_block(
+                    pos,
+                    level.registry.block_id("minecraft:diamond_block").unwrap(),
+                )?;
+                Ok(pos)
+            })
+            .await??;
+        client
+            .write_packet(&BookEdit {
+                action_type: BOOK_ACTION_REPLACE_PAGE as u32,
+                text: "Hello".into(),
+                ..Default::default()
+            })
+            .await?;
+        client
+            .write_packet(&BookEdit {
+                action_type: BOOK_ACTION_SIGN as u32,
+                title: "Journal".into(),
+                author: "Alex".into(),
+                ..Default::default()
+            })
+            .await?;
+        client
+            .write_packet(&BlockPickRequest {
+                position,
+                ..Default::default()
+            })
+            .await?;
+        let mut signed = false;
+        loop {
+            match client.read_packet().await? {
+                AnyPacket::InventoryContent(inv) if inv.window_id == 0 => {
+                    signed |= inv.content[0].stack.nbt_data.get("title")
+                        == Some(&Value::String("Journal".into()));
+                }
+                AnyPacket::PlayerHotBar(bar)
+                    if bar.select_hot_bar_slot && bar.selected_hot_bar_slot == 1 =>
+                {
+                    break;
+                }
+                _ => {}
+            }
+        }
+        assert!(signed);
+        player
+            .call(|_, p| -> Result<()> {
+                let inventory = &p.data.inventory;
+                assert_eq!(inventory.held().name(), "minecraft:diamond_block");
+                let book = inventory.main.item(0)?;
+                assert_eq!(book.book_pages(), ["Hello"]);
+                assert_eq!(book.name(), "minecraft:written_book");
+                Ok(())
+            })
+            .await??;
+        client.close().await?;
+        handle.call(Server::stop).await?;
+        task.await?
+    })
+    .await?
+}

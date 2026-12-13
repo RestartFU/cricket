@@ -605,3 +605,63 @@ fn beacon_payment_validates_level_and_defers_effects() -> Result<()> {
     assert_eq!(player.take_beacon_effects(), Some((1, 10)));
     Ok(())
 }
+
+#[test]
+fn edit_book_and_sign() -> Result<()> {
+    use rustytunnel::{nbt::Value, protocol::packet::book_edit::constants::*};
+    let mut book = Stack::new(&REGISTRY, "writable_book", 1)?;
+    let mut edit = BookEdit {
+        action_type: BOOK_ACTION_ADD_PAGE as u32,
+        page_number: 2,
+        text: "ignored".into(),
+        ..Default::default()
+    };
+    book = book.edit_book(&REGISTRY, &edit)?;
+    assert_eq!(book.book_pages(), ["", "", ""]);
+    edit.action_type = BOOK_ACTION_REPLACE_PAGE as u32;
+    edit.text = "last".into();
+    book = book.edit_book(&REGISTRY, &edit)?;
+    edit.action_type = BOOK_ACTION_ADD_PAGE as u32;
+    edit.page_number = 1;
+    edit.text = "insert".into();
+    book = book.edit_book(&REGISTRY, &edit)?;
+    edit.action_type = BOOK_ACTION_SWAP_PAGES as u32;
+    edit.secondary_page_number = 3;
+    book = book.edit_book(&REGISTRY, &edit)?;
+    assert_eq!(book.book_pages(), ["", "last", "", "insert"]);
+    edit.action_type = BOOK_ACTION_DELETE_PAGE as u32;
+    book = book.edit_book(&REGISTRY, &edit)?;
+    edit.page_number = 49;
+    book = book.edit_book(&REGISTRY, &edit)?;
+    assert_eq!(book.book_pages(), ["", "", "insert"]);
+    edit.action_type = BOOK_ACTION_SIGN as u32;
+    edit.title = "My book".into();
+    edit.author = "Alex".into();
+    book = book.edit_book(&REGISTRY, &edit)?;
+    let book = Stack::from_disk_nbt(&REGISTRY, book.disk_nbt(&REGISTRY)?)?;
+    assert_eq!(book.name(), "minecraft:written_book");
+    assert_eq!(book.book_pages(), ["", "", "insert"]);
+    assert_eq!(book.nbt()["author"], Value::String("Alex".into()));
+    assert_eq!(book.nbt()["generation"], Value::Byte(0));
+    assert!(book.edit_book(&REGISTRY, &edit).is_err());
+    Ok(())
+}
+
+#[test]
+fn book_page_limits() -> Result<()> {
+    let book = Stack::new(&REGISTRY, "writable_book", 1)?;
+    let mut edit = BookEdit {
+        page_number: 49,
+        text: "é".repeat(128),
+        ..Default::default()
+    };
+    assert_eq!(book.edit_book(&REGISTRY, &edit)?.book_pages().len(), 50);
+    edit.text.push('x');
+    assert!(book.edit_book(&REGISTRY, &edit).is_err());
+    edit.text.clear();
+    for page in [-1, 50, i32::MAX] {
+        edit.page_number = page;
+        assert!(book.edit_book(&REGISTRY, &edit).is_err());
+    }
+    Ok(())
+}

@@ -53,7 +53,7 @@ Use `Server::handle` before starting the event loop to submit work from other ta
 | --- | --- | --- |
 | Network | NetherNet, login, status, packs, chunk streaming, multiplayer, chat, commands, forms, scoreboards and titles | Some packet handlers and viewer updates, advanced command argument handling and online client coverage |
 | World | Block states, biome definitions, network and disk chunks, lighting, time, weather, flat generation, scheduled and random ticks, fluid flow, portals and redstone | Complex block interactions, redstone edges, legacy state conversion and some random ticks |
-| Gameplay | Inventory, crafting, workstations, physical containers, consumables, effects, mining, combat, pickups, projectiles and mobs | Species-specific behavior, some collisions, fishing, Java combat variants, item interactions and drops |
+| Gameplay | Inventory, crafting, workstations, physical containers, writable books, block picking, consumables, effects, mining, combat, pickups, projectiles and mobs | Species-specific behavior, some collisions, fishing, Java combat variants, item interactions and drops |
 | Storage | Bedrock LevelDB world columns and actors, level.dat, player data, inventory and Ender Chest | Migration of older worlds and opaque extension data need more fixtures |
 | Extensions | Typed session hooks, commands, world tasks, custom registries and native packet access | Parts of the Go event, plugin and provider APIs |
 
@@ -75,7 +75,7 @@ sh parity/units.sh /path/to/dragonfly
 sh parity/tables.sh /path/to/dragonfly
 ```
 
-The first harness compares registry hashes, creative entries, encoded chunks, mining times and experience against the Go implementation. It also opens a Rust save in Dragonfly, modifies the column and player there, and reads both back in Rust. The second copies two Go packages into a temporary module to run Rust Anything unit checks against the Rust combat and random number functions. The last regenerates and checks seven data tables, including drops, fuel and consumables. These checks cover specific behaviors. They do not establish whole-server parity.
+The first harness compares registry hashes, creative entries, encoded chunks, mining times and experience against the Go implementation. It also opens a Rust save in Dragonfly, modifies the column and player there, and reads both back in Rust. The second copies two Go packages into a temporary module to run Rust Anything unit checks against the Rust combat and random number functions. The last regenerates and checks eight data tables, including block picks, drops, fuel and consumables. These checks cover specific behaviors. They do not establish whole-server parity.
 
 ## License
 

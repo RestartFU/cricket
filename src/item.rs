@@ -1,3 +1,4 @@
+mod book;
 mod catalog;
 mod crafting;
 mod enchantment;

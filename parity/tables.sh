@@ -16,7 +16,7 @@ cd "$work"
 for name in biomes implemented_items smelting fuels consumables; do
     cmp "$name.json" "$root/data/$name.json"
 done
-for name in traits drops; do
+for name in traits drops picks; do
     gzip -dc "$root/data/$name.json.gz" | cmp "$name.json" -
 done
-echo 'All seven generated tables match Dragonfly.'
+echo 'All eight generated tables match Dragonfly.'

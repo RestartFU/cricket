@@ -1,4 +1,5 @@
 mod drops;
+mod pick;
 use crate::registry::Registry;
 use anyhow::{Context, Result};
 pub use drops::Drops;

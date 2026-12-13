@@ -59,9 +59,20 @@ func export() {
 	}
 	tools = append(tools, item.Shears{})
 	br := world.DefaultBlockRegistry
+	picks := map[uint32]any{}
 	for i, b := range br.Blocks() {
 		id := uint32(i)
 		hash, _ := br.RuntimeIDToHash(id)
+		var picked world.Item
+		if special, ok := b.(block.Pickable); ok {
+			picked = special.Pick().Item()
+		} else if it, ok := b.(world.Item); ok {
+			picked, _ = world.ItemByName(it.EncodeItem())
+		}
+		if picked != nil {
+			name, meta := picked.EncodeItem()
+			picks[hash] = []any{name, meta}
+		}
 		hardness, blast := -1.0, 0.0
 		var harvest, effective uint64
 		if bb, ok := b.(block.Breakable); ok {
@@ -79,6 +90,7 @@ func export() {
 		traits = append(traits, []any{hash, hardness, blast, harvest, effective, br.LightBlock(id), br.FilteringBlock(id), br.RandomTickBlock(id), br.LiquidBlock(id), br.LiquidDisplacingBlock(id), br.NBTBlock(id)})
 	}
 	save("traits.json", traits)
+	save("picks.json", picks)
 }
 func main() {
 	args := strings.Split(os.Args[1], ":")

@@ -7,7 +7,7 @@ use crate::{
 use constants::*;
 use rand::Rng;
 
-fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(super) fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     a.into_iter()
         .zip(b)
         .map(|(x, y)| (x - y).powi(2))
@@ -271,6 +271,17 @@ impl Server {
             .context("missing simulation")?;
         let r = &self.resources;
         match packet {
+            AnyPacket::BlockPickRequest(req) => {
+                p.pick_block(level, req.position, &mut *self.handler)?
+            }
+            AnyPacket::ServerBoundDiagnostics(data) => self.handler.diagnostics(p, &data),
+            AnyPacket::BookEdit(edit) => {
+                let slot = usize::try_from(edit.inventory_slot)?;
+                let inv = &mut p.data.inventory.main;
+                let book = inv.item(slot)?.edit_book(&r.registry, &edit)?;
+                inv.set_item(slot, book)?;
+                p.sync_inventory()?;
+            }
             AnyPacket::ContainerClose(c) => p.close_window(c.window_id)?,
             AnyPacket::Interact(i) if i.action_type == INTERACT_ACTION_OPEN_INVENTORY as u8 => {
                 p.open_inventory()?
