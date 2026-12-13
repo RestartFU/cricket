@@ -11,7 +11,7 @@ use rustytunnel::{
         webrtc::{
             api::setting_engine::SettingEngine,
             ice::{
-                udp_mux::{UDPMuxDefault, UDPMuxParams},
+                udp_mux::{UDPMux, UDPMuxDefault, UDPMuxParams},
                 udp_network::{EphemeralUDP, UDPNetwork},
             },
             ice_transport::ice_candidate_type::RTCIceCandidateType,
@@ -47,7 +47,33 @@ fn key(path: &Path) -> Result<SecretKey> {
     Ok(key)
 }
 
-pub async fn listen(config: &Config, mut packs: Vec<Pack>) -> Result<Listener> {
+#[derive(Default)]
+pub(super) struct UdpPort(Option<Arc<UDPMuxDefault>>);
+
+impl UdpPort {
+    pub async fn close(&mut self) -> Result<()> {
+        if let Some(mux) = &self.0 {
+            mux.close().await?;
+            self.0 = None;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for UdpPort {
+    fn drop(&mut self) {
+        if let Some(mux) = self.0.take()
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            runtime.spawn(async move {
+                let _ = mux.close().await;
+            });
+        }
+    }
+}
+
+pub(super) async fn listen(config: &Config, mut packs: Vec<Pack>) -> Result<(Listener, UdpPort)> {
+    let mut port = UdpPort::default();
     let mut options = if config.server.auth_enabled {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
@@ -105,13 +131,13 @@ pub async fn listen(config: &Config, mut packs: Vec<Pack>) -> Result<Listener> {
             }
             addr.set_port(min);
             let udp = UdpSocket::bind(addr).await?;
-            settings.set_udp_network(UDPNetwork::Muxed(UDPMuxDefault::new(UDPMuxParams::new(
-                udp,
-            ))));
+            let mux = UDPMuxDefault::new(UDPMuxParams::new(udp));
+            settings.set_udp_network(UDPNetwork::Muxed(mux.clone()));
+            port.0 = Some(mux);
         } else if min != 0 {
             settings.set_udp_network(UDPNetwork::Ephemeral(EphemeralUDP::new(min, max)?));
         }
         options.nethernet.transport.settings = Some(settings);
     }
-    options.listen(address)
+    Ok((options.listen(address)?, port))
 }

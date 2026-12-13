@@ -119,6 +119,7 @@ pub struct Server {
     stopping: bool,
     pub actors: Actors,
     listener: Arc<Listener>,
+    udp: network::UdpPort,
     resources: Arc<Resources>,
     pub worlds: HashMap<i32, Level>,
     simulations: HashMap<i32, crate::world::Simulation>,
@@ -186,7 +187,7 @@ impl Server {
             .transpose()?;
         let catalog = Catalog::load(&registry)?;
         let biomes = Biomes::vanilla()?.definitions();
-        let listener = Arc::new(network::listen(&config, packs).await?);
+        let (listener, udp) = network::listen(&config, packs).await?;
         let resources = Arc::new(Resources {
             config,
             registry,
@@ -210,7 +211,8 @@ impl Server {
             queue,
             stopping: false,
             actors: Actors::default(),
-            listener,
+            listener: Arc::new(listener),
+            udp,
             resources,
             worlds,
             simulations,
@@ -316,9 +318,9 @@ impl Server {
         }
         let saved = self.save();
         tokio::time::sleep(Duration::from_millis(100)).await;
-        self.listener.close();
         tasks.shutdown().await;
-        saved
+        self.listener.close();
+        saved.and(self.udp.close().await)
     }
     fn process_event(
         &mut self,
