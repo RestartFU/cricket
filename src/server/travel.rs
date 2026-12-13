@@ -59,6 +59,7 @@ impl Player {
             "invalid destination"
         );
         self.close_window(u8::MAX)?;
+        self.view = Default::default();
         self.loaded.clear();
         self.queued.clear();
         self.center = None;
@@ -139,6 +140,7 @@ impl Server {
                 && self.worlds.contains_key(&dim.id())
                 && self.handler.change_dimension(p, dim, &mut pos)
             {
+                self.actors.forget_viewer(p.identity.identity);
                 if let Err(e) = p.enter(dim, pos) {
                     p.disconnect("Failed to change dimension");
                     eprintln!("Dimension change failed {e:#}");

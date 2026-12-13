@@ -277,6 +277,7 @@ impl Server {
     }
     pub(super) fn leave(&mut self, id: Uuid) -> Result<()> {
         if let Some(mut p) = self.players.remove(&id) {
+            self.actors.forget_viewer(id);
             p.data.inventory.close_crafting();
             self.handler.quit(&p);
             if let Some(db) = &self.resources.player_db {

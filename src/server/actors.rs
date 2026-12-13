@@ -42,6 +42,9 @@ pub struct Actors {
 }
 
 impl Actors {
+    pub(super) fn forget_viewer(&mut self, id: Uuid) {
+        self.views.remove(&id);
+    }
     pub fn get(&self, id: u64) -> Option<&Actor> {
         self.active.get(&id)
     }

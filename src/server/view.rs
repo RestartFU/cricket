@@ -164,7 +164,7 @@ impl Server {
                 }
                 let state = &snapshots[&other_id];
                 let new = !source.sees_player(other);
-                if new && source.send(&other.add_player()).is_err() {
+                if new && source.send(&other.add_player(&state.metadata)).is_err() {
                     continue;
                 }
                 visible.insert(other.runtime_id);
