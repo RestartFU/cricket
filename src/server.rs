@@ -39,6 +39,7 @@ pub use handle::{PlayerHandle, ServerHandle};
 mod network;
 mod packets;
 mod pick;
+mod placement;
 mod play;
 mod session;
 mod stream;

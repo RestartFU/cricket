@@ -75,7 +75,7 @@ sh parity/units.sh /path/to/dragonfly
 sh parity/tables.sh /path/to/dragonfly
 ```
 
-The first harness compares registry hashes, creative entries, encoded chunks, mining times and experience against the Go implementation. It also opens a Rust save in Dragonfly, modifies the column and player there, and reads both back in Rust. The second copies two Go packages into a temporary module to run Rust Anything unit checks against the Rust combat and random number functions. The last regenerates and checks eight data tables, including block picks, drops, fuel and consumables. These checks cover specific behaviors. They do not establish whole-server parity.
+The first harness compares registry hashes, creative entries, encoded chunks, mining times and experience against the Go implementation. It also opens a Rust save in Dragonfly, modifies the column and player there, and reads both back in Rust. The second copies two Go packages into a temporary module to run Rust Anything unit checks against the Rust combat and random number functions. The last regenerates and checks nine data tables, including block collision boxes, block picks, drops, fuel and consumables. These checks cover specific behaviors. They do not establish whole-server parity.
 
 ## License
 

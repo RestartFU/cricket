@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     block::{BreakContext, Tool},
     entity::{EffectKind, Living, Terrain},
-    world::{Face, Simulation},
+    world::Simulation,
 };
 use constants::*;
 use rand::Rng;
@@ -16,11 +16,11 @@ pub(super) fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 impl Player {
-    fn can_edit(&self, pos: BlockPos) -> bool {
+    pub(super) fn can_edit(&self, pos: BlockPos) -> bool {
         matches!(self.data.game_mode, 0 | 1)
             && distance(self.data.position, pos.map(|n| f64::from(n) + 0.5)) <= 7.
     }
-    fn action(
+    pub(super) fn action(
         &mut self,
         kind: i32,
         pos: BlockPos,
@@ -33,6 +33,8 @@ impl Player {
             PLAYER_ACTION_START_SNEAK => self.sneaking = true,
             PLAYER_ACTION_STOP_SNEAK => self.sneaking = false,
             PLAYER_ACTION_START_SWIMMING => self.swimming = true,
+            PLAYER_ACTION_START_CRAWLING => self.crawling = true,
+            PLAYER_ACTION_STOP_CRAWLING => self.crawling = false,
             PLAYER_ACTION_STOP_SWIMMING => self.swimming = false,
             PLAYER_ACTION_START_GLIDE => self.gliding = true,
             PLAYER_ACTION_STOP_GLIDE => self.gliding = false,
@@ -126,76 +128,6 @@ impl Player {
                 self.mining = None;
             }
             _ => {}
-        }
-        Ok(())
-    }
-    fn use_item(
-        &mut self,
-        item: &UseItemTransactionData,
-        tick: i64,
-        level: &mut Level,
-        sim: &mut Simulation,
-        handler: &mut dyn Handler,
-    ) -> Result<()> {
-        if item.action_type == USE_ITEM_ACTION_CLICK_AIR as u32 {
-            return self.consume_held(tick, &level.registry, handler);
-        }
-        let target = item.block_position;
-        if !self.can_edit(target) {
-            return Ok(());
-        }
-        if item.action_type == USE_ITEM_ACTION_BREAK_BLOCK as u32 {
-            return self.action(
-                PLAYER_ACTION_PREDICT_DESTROY_BLOCK,
-                target,
-                tick,
-                level,
-                sim,
-                handler,
-            );
-        }
-        if item.action_type != USE_ITEM_ACTION_CLICK_BLOCK as u32 {
-            return Ok(());
-        }
-        if self.open_block_window(level, target)? {
-            return Ok(());
-        }
-        if sim.activate(level, target) {
-            return Ok(());
-        }
-        let Some(face) = Face::ALL.get(item.block_face as usize) else {
-            return Ok(());
-        };
-        let delta = face.offset();
-        let pos = std::array::from_fn(|i| target[i] + delta[i]);
-        if !self.can_edit(pos) || !level.dimension.contains_y(pos[1]) {
-            return Ok(());
-        }
-        let held = self.data.inventory.held();
-        if held.is_empty() {
-            return Ok(());
-        }
-        let Some(id) = level.registry.block_id(held.name()) else {
-            return Ok(());
-        };
-        let old = level.block(pos)?;
-        if (old != level.registry.air() && !level.blocks.get(old).is_some_and(|p| p.liquid))
-            || !handler.block_change(self, pos, old, id)
-        {
-            return self.send(&UpdateBlock {
-                position: pos,
-                new_block_runtime_id: old,
-                flags: 3,
-                layer: 0,
-            });
-        }
-        if level.set_block(pos, id)? {
-            super::windows::place_container(level, pos, held)?;
-            sim.changed(level, pos);
-            if self.data.game_mode == 0 {
-                self.data.inventory.take_held(1)?;
-                self.sync_inventory()?;
-            }
         }
         Ok(())
     }
@@ -382,7 +314,7 @@ impl Server {
             }
             AnyPacket::InventoryTransaction(t) => match t.transaction_data {
                 InventoryTransactionData::UseItemTransactionData(action) => {
-                    p.use_item(&action, self.tick, level, sim, &mut *self.handler)?
+                    self.use_item(id, &action)?
                 }
                 InventoryTransactionData::ReleaseItemTransactionData(_) => {
                     p.consumption = Default::default()
@@ -430,9 +362,6 @@ impl Server {
                         level,
                     )?;
                 }
-                if let Some(action) = input.item_interaction_data {
-                    p.use_item(&action, self.tick, level, sim, &mut *self.handler)?;
-                }
                 if moved {
                     let movement = MovePlayer {
                         entity_runtime_id: p.runtime_id,
@@ -444,6 +373,9 @@ impl Server {
                         ..Default::default()
                     };
                     self.others(id, &movement);
+                }
+                if let Some(action) = input.item_interaction_data {
+                    self.use_item(id, &action)?;
                 }
             }
             AnyPacket::Animate(mut anim) => {

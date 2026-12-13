@@ -14,6 +14,8 @@ import (
 
 	"github.com/df-mc/dragonfly/server"
 	"github.com/df-mc/dragonfly/server/block"
+	"github.com/df-mc/dragonfly/server/block/cube"
+	"github.com/df-mc/dragonfly/server/block/model"
 	"github.com/df-mc/dragonfly/server/entity"
 	"github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/item/creative"
@@ -30,6 +32,51 @@ func save(file string, data any) {
 	if err = os.WriteFile(file, b, 0644); err != nil {
 		panic(err)
 	}
+}
+
+type uniformSource struct{ neighbour world.Block }
+
+func (s uniformSource) Block(cube.Pos) world.Block { return s.neighbour }
+
+type shape struct {
+	Boxes       []any
+	Kind        string
+	Connections [3]uint8
+}
+
+func placementShape(b world.Block) *shape {
+	bounds := b.Model().BBox(cube.Pos{}, uniformSource{block.Air{}})
+	result := shape{Boxes: []any{}, Kind: "Static"}
+	src := uniformSource{b}
+	for i, test := range []func(cube.Pos, cube.Face, world.BlockSource) bool{
+		(model.Thin{}).Connects, (model.Fence{Wood: true}).Connects, (model.Fence{}).Connects,
+	} {
+		for face := cube.FaceNorth; face <= cube.FaceEast; face++ {
+			if test(cube.Pos{}, face, src) {
+				result.Connections[i] |= 1 << (face - cube.FaceNorth)
+			}
+		}
+	}
+	if len(bounds) == 1 && bounds[0] == cube.Box(0, 0, 0, 1, 1, 1) && result.Connections == [3]uint8{15, 15, 15} {
+		return nil
+	}
+	switch m := b.Model().(type) {
+	case model.Thin:
+		result.Kind = "Pane"
+	case model.Fence:
+		result.Kind = "Fence"
+		if m.Wood {
+			result.Kind = "WoodFence"
+		}
+	case model.Bamboo:
+		result.Kind = "Bamboo"
+		box := bounds[0]
+		bounds[0] = cube.Box(0.5, 0, 0.5, 0.5+box.Width(), 1, 0.5+box.Width())
+	}
+	for _, box := range bounds {
+		result.Boxes = append(result.Boxes, []any{box.Min(), box.Max()})
+	}
+	return &result
 }
 
 func export() {
@@ -60,9 +107,13 @@ func export() {
 	tools = append(tools, item.Shears{})
 	br := world.DefaultBlockRegistry
 	picks := map[uint32]any{}
+	boxes := map[uint32]*shape{}
 	for i, b := range br.Blocks() {
 		id := uint32(i)
 		hash, _ := br.RuntimeIDToHash(id)
+		if shape := placementShape(b); shape != nil {
+			boxes[hash] = shape
+		}
 		var picked world.Item
 		if special, ok := b.(block.Pickable); ok {
 			picked = special.Pick().Item()
@@ -91,6 +142,7 @@ func export() {
 	}
 	save("traits.json", traits)
 	save("picks.json", picks)
+	save("collision.json", boxes)
 }
 func main() {
 	args := strings.Split(os.Args[1], ":")

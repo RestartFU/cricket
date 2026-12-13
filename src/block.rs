@@ -1,3 +1,4 @@
+mod collision;
 mod drops;
 mod pick;
 use crate::registry::Registry;

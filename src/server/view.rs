@@ -30,6 +30,8 @@ impl Player {
                 INPUT_FLAG_STOP_SNEAKING => self.sneaking = false,
                 INPUT_FLAG_START_SWIMMING => self.swimming = true,
                 INPUT_FLAG_STOP_SWIMMING => self.swimming = false,
+                INPUT_FLAG_START_CRAWLING => self.crawling = true,
+                INPUT_FLAG_STOP_CRAWLING => self.crawling = false,
                 INPUT_FLAG_START_GLIDING => self.gliding = true,
                 INPUT_FLAG_STOP_GLIDING => self.gliding = false,
                 _ => {}
@@ -68,7 +70,7 @@ impl Player {
             (ENTITY_DATA_KEY_WIDTH as u32, Metadata::Float(0.6)),
             (
                 ENTITY_DATA_KEY_HEIGHT as u32,
-                Metadata::Float(if self.swimming || self.gliding {
+                Metadata::Float(if self.swimming || self.gliding || self.crawling {
                     0.6
                 } else if self.sneaking {
                     1.5
