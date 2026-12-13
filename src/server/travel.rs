@@ -92,8 +92,7 @@ fn center([x, y, z]: BlockPos) -> [f64; 3] {
 
 impl Server {
     pub(super) fn advance_travel(&mut self) -> Result<()> {
-        let mut moved = vec![];
-        for (&id, p) in &mut self.players {
+        for p in self.players.values_mut() {
             let old = p.data.dimension;
             let level = self.worlds.get_mut(&old).context("unknown dimension")?;
             let request = if let Some(request) = p.travel.requested.take() {
@@ -145,33 +144,12 @@ impl Server {
                     eprintln!("Dimension change failed {e:#}");
                     false
                 } else {
-                    moved.push((id, old));
                     true
                 }
             } else {
                 false
             };
             p.travel.portal.finish(self.tick as u64, accepted);
-        }
-        for (id, old) in moved {
-            let p = &self.players[&id];
-            for (&other_id, other) in &self.players {
-                if id == other_id {
-                    continue;
-                }
-                if other.data.dimension == old {
-                    let _ = other.send(&RemoveActor {
-                        entity_unique_id: p.runtime_id as i64,
-                    });
-                    let _ = p.send(&RemoveActor {
-                        entity_unique_id: other.runtime_id as i64,
-                    });
-                }
-                if other.data.dimension == p.data.dimension {
-                    let _ = other.send(&p.add_player());
-                    let _ = p.send(&other.add_player());
-                }
-            }
         }
         Ok(())
     }

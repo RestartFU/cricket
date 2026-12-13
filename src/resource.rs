@@ -1,8 +1,10 @@
 mod block;
-pub use block::{BlockBox, BlockProperties, CustomBlock, Material, RenderMethod};
 mod item;
 mod texture;
+
+pub use block::{BlockBox, BlockProperties, CustomBlock, Material, RenderMethod};
 pub use item::{ArmourSlot, Category, CustomItem};
+pub use texture::Texture;
 
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -14,7 +16,6 @@ use std::{
     collections::BTreeMap,
     io::{Cursor, Write},
 };
-pub use texture::Texture;
 use uuid::Uuid;
 use zip::{ZipWriter, write::SimpleFileOptions};
 
@@ -225,7 +226,10 @@ impl PackBuilder {
         );
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
         for (name, bytes) in files {
-            zip.start_file(name, SimpleFileOptions::default())?;
+            zip.start_file(
+                name,
+                SimpleFileOptions::default().last_modified_time(zip::DateTime::default()),
+            )?;
             zip.write_all(&bytes)?;
         }
         Ok(Some(Pack::read(zip.finish()?.into_inner())?))

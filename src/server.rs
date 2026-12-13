@@ -42,6 +42,7 @@ mod play;
 mod session;
 mod stream;
 mod travel;
+mod view;
 mod windows;
 pub use session::Player;
 

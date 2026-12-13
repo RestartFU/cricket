@@ -220,13 +220,13 @@ impl RegistryBuilder {
         let runtime_id = (start..=i16::MAX)
             .find(|&id| !self.items.iter().any(|entry| entry.runtime_id == id))
             .context("item runtime IDs exhausted")?;
-        let block = self.blocks.iter().any(|b| b.name == item.identifier);
+        let block = self.blocks.iter_mut().find(|b| b.name == item.identifier);
         let data = item.data()?;
         let entry = ItemEntry {
             name: item.identifier.clone(),
             runtime_id,
-            component_based: !block,
-            version: if block {
+            component_based: block.is_none(),
+            version: if block.is_some() {
                 ITEM_ENTRY_VERSION_NONE
             } else {
                 ITEM_ENTRY_VERSION_DATA_DRIVEN
@@ -235,6 +235,12 @@ impl RegistryBuilder {
         };
         self.resources
             .add_item(&item.identifier, item.name, item.texture)?;
+        if let Some(block) = block {
+            block.properties.insert(
+                "menu_category".into(),
+                super::block::menu_category(item.category, &item.group),
+            );
+        }
         self.resources.registered.insert(
             item.identifier,
             RegisteredItem {

@@ -63,6 +63,7 @@ impl Player {
             head_yaw: self.data.yaw,
             game_type: self.data.game_mode,
             held_item: self.data.inventory.held().instance(),
+            entity_metadata: self.metadata(),
             ability_data: self.abilities(self.runtime_id),
             build_platform: self.platform,
             ..Default::default()

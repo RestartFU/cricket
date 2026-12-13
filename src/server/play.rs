@@ -30,6 +30,12 @@ impl Player {
         handler: &mut dyn Handler,
     ) -> Result<()> {
         match kind {
+            PLAYER_ACTION_START_SNEAK => self.sneaking = true,
+            PLAYER_ACTION_STOP_SNEAK => self.sneaking = false,
+            PLAYER_ACTION_START_SWIMMING => self.swimming = true,
+            PLAYER_ACTION_STOP_SWIMMING => self.swimming = false,
+            PLAYER_ACTION_START_GLIDE => self.gliding = true,
+            PLAYER_ACTION_STOP_GLIDE => self.gliding = false,
             PLAYER_ACTION_START_SPRINT => self.data.living.sprinting = true,
             PLAYER_ACTION_STOP_SPRINT => self.data.living.sprinting = false,
             PLAYER_ACTION_ABORT_BREAK => self.mining = None,
@@ -172,7 +178,7 @@ impl Server {
             return;
         };
         for (&other, p) in &self.players {
-            if id != other && p.data.dimension == sender.data.dimension {
+            if id != other && p.sees_player(sender) && p.data.dimension == sender.data.dimension {
                 let _ = p.send(packet);
             }
         }
@@ -326,15 +332,12 @@ impl Server {
             AnyPacket::SubChunkRequest(req) => {
                 p.send(&level.sub_chunks(&req)?)?;
             }
-            AnyPacket::MobEquipment(mut m) => {
+            AnyPacket::MobEquipment(m) => {
                 if m.hot_bar_slot <= 8 && m.window_id == 0 {
                     if p.data.inventory.held_slot != m.hot_bar_slot {
                         p.consumption = Default::default();
                     }
                     p.data.inventory.held_slot = m.hot_bar_slot;
-                    m.new_item = p.data.inventory.held().instance();
-                    m.entity_runtime_id = p.runtime_id;
-                    self.others(id, &*m);
                 }
             }
             AnyPacket::InventoryTransaction(t) => match t.transaction_data {
@@ -356,6 +359,7 @@ impl Server {
                 &mut *self.handler,
             )?,
             AnyPacket::PlayerAuthInput(input) => {
+                p.input_flags(&input.input_data);
                 p.last_input = Some(input.tick);
                 let [x, y, z] = input.position.map(f64::from);
                 let next = [x, y - 1.62, z];

@@ -243,6 +243,13 @@ pub struct CustomBlock {
     pub permutations: BTreeMap<String, BlockProperties>,
 }
 
+pub(super) fn menu_category(category: Category, group: &str) -> Value {
+    object([
+        ("category", Value::String(category.name().into())),
+        ("group", Value::String(group_name(group))),
+    ])
+}
+
 impl CustomBlock {
     pub fn new(identifier: impl Into<String>, name: impl Into<String>) -> Self {
         Self {
@@ -265,10 +272,7 @@ impl CustomBlock {
             ("molangVersion".into(), Value::Int(10)),
             (
                 "menu_category".into(),
-                object([
-                    ("category", Value::String(self.category.name().into())),
-                    ("group", Value::String(group_name(&self.group))),
-                ]),
+                menu_category(self.category, &self.group),
             ),
             (
                 "vanilla_block_data".into(),
@@ -372,7 +376,13 @@ impl RegistryBuilder {
             .next_block_id
             .checked_add(10000)
             .context("block IDs exhausted")?;
-        let properties = block.data(id)?;
+        let mut properties = block.data(id)?;
+        if let Some(item) = self.resources.registered.get(&block.identifier) {
+            properties.insert(
+                "menu_category".into(),
+                menu_category(item.category, &item.group),
+            );
+        }
         let states = block.palette()?;
         self.resources.add_block(
             &block.identifier,

@@ -113,6 +113,7 @@ impl Server {
                 eprintln!("Chunk stream failed {e:#}");
             }
         }
+        self.sync_players();
         self.tick_actors();
         if self.tick % 1200 == 0 {
             self.save_actors()?;

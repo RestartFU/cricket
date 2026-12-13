@@ -184,3 +184,44 @@ fn custom_item_block_and_creative_registry() -> Result<()> {
     assert_eq!(saved, stack);
     Ok(())
 }
+
+#[test]
+fn manifest_uses_dirhash_ascii_uuid_bytes() -> Result<()> {
+    let files = BTreeMap::from([
+        ("a.txt".into(), b"ABC".to_vec()),
+        ("b.txt".into(), b"def".to_vec()),
+    ]);
+    let manifest = manifest(&files)?;
+    assert_eq!(
+        manifest["header"]["uuid"],
+        "68313a74-5633-6364-7270-33326a757854"
+    );
+    assert_eq!(
+        manifest["modules"][0]["uuid"],
+        "6356324b-3250-4238-6d33-4367445a7076"
+    );
+    Ok(())
+}
+
+#[test]
+fn block_and_item_registration_order_is_independent() -> Result<()> {
+    let name = "demo:plant";
+    let mut item = CustomItem::new(name, "Plant", texture()?);
+    item.category = Category::Nature;
+    item.group = "flowers".into();
+    let block = CustomBlock::new(name, "Plant");
+    let mut a = RegistryBuilder::default();
+    a.register_block(block.clone())?;
+    a.register_item(item.clone())?;
+    let mut b = RegistryBuilder::default();
+    b.register_item(item)?;
+    b.register_block(block)?;
+    assert_eq!(a.blocks, b.blocks);
+    assert_eq!(a.items, b.items);
+    let Tag::Compound(menu) = &a.blocks[0].properties["menu_category"] else {
+        panic!()
+    };
+    assert_eq!(menu["category"], Tag::String("nature".into()));
+    assert_eq!(menu["group"], Tag::String("itemGroup.name.flowers".into()));
+    Ok(())
+}

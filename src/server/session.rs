@@ -23,6 +23,10 @@ pub struct Player {
     pub(super) forms: HashMap<u32, crate::ui::Form>,
     next_form: u32,
     shield_id: i32,
+    pub(super) view: super::view::Viewer,
+    pub sneaking: bool,
+    pub swimming: bool,
+    pub gliding: bool,
     pub(super) flying: bool,
     pub(super) mining: Option<(BlockPos, i64, u32)>,
     pub(super) last_input: Option<u64>,
@@ -221,6 +225,10 @@ impl Server {
             queued: VecDeque::new(),
             center: None,
             last_input: None,
+            view: Default::default(),
+            sneaking: false,
+            swimming: false,
+            gliding: false,
             flying: false,
             mining: None,
         };
@@ -255,10 +263,6 @@ impl Server {
             let _ = other.send(&PlayerList {
                 entries: vec![p.list_entry(p.runtime_id)],
             });
-            if other.data.dimension == p.data.dimension {
-                let _ = other.send(&p.add_player());
-                p.send(&other.add_player())?;
-            }
         }
         let msg = format!("§e{} joined the game", p.identity.display_name);
         self.players.insert(id, p);
@@ -275,9 +279,6 @@ impl Server {
                 db.save(&p.identity, &p.data, self.registry())?;
             }
             for other in self.players.values() {
-                let _ = other.send(&RemoveActor {
-                    entity_unique_id: p.runtime_id as i64,
-                });
                 let _ = other.send(&PlayerList {
                     entries: vec![PlayerListEntry {
                         uuid: id,
